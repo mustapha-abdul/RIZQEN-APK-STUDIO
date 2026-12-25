@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build RIZQEN CONNECT Android APK
 on:
   workflow_dispatch:
   push:
@@ -19,6 +19,6 @@ jobs:
         run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: rizqen-apk-studio-debug
+          name: rizqen-connect-android-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
