@@ -1,417 +1,307 @@
 package com.rizqen.apkstudio
 
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
-import java.math.BigInteger
-import java.security.KeyPair
-import java.security.KeyPairGenerator
-import java.security.KeyStore
-import java.security.PrivateKey
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
-import java.util.Date
-import java.util.zip.ZipEntry
-import java.util.zip.CRC32
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
-import org.bouncycastle.jce.provider.BouncyCastleProvider
-import org.bouncycastle.asn1.x500.X500Name
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
-import com.android.apksig.ApkSigner
 
-private val Ink = Color(0xFF20264A)
-private val Indigo = Color(0xFF5146E5)
-private val Blue = Color(0xFF2588E8)
-private val Teal = Color(0xFF0E9FAD)
-private val Canvas = Color(0xFFF3F5FC)
-private val Muted = Color(0xFF727A96)
+private val Brand = Color(0xFF5146E5)
+private val BrandDark = Color(0xFF3930B8)
+private val Accent = Color(0xFF13A89E)
+private val Page = Color(0xFFF5F6FB)
+private val Ink = Color(0xFF20243A)
+private val Muted = Color(0xFF777E95)
+
+private enum class MainTab(val label: String) {
+    Home("Home"), Discover("Discover"), Market("Market"), Messages("Messages"), Profile("Profile")
+}
+
+private data class BusinessPost(
+    val initials: String,
+    val business: String,
+    val category: String,
+    val location: String,
+    val time: String,
+    val message: String,
+    val tags: String,
+    val likes: Int,
+    val comments: Int
+)
+
+private val samplePosts = listOf(
+    BusinessPost("AK", "Akinola Foods & Supplies", "Food & Agriculture", "Lagos, Nigeria", "24 min ago",
+        "We supply quality grains, cooking oil and food ingredients to retailers and restaurants. Wholesale enquiries are welcome.",
+        "#Wholesale #FoodSupply #MadeInNigeria", 128, 24),
+    BusinessPost("NM", "Northstar Fashion House", "Fashion & Clothing", "Kano, Nigeria", "1 hr ago",
+        "New collection now available. We are looking for reliable retailers and distribution partners across Nigeria.",
+        "#Fashion #Retailers #Partnership", 86, 17),
+    BusinessPost("TC", "TechCraft Solutions", "Technology", "Abuja, FCT", "3 hrs ago",
+        "Helping small businesses get online with practical digital tools. Connect with us to discuss collaboration.",
+        "#Technology #SmallBusiness #Nigeria", 64, 9)
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { StudioScreen() }
+        setContent { RIZQENConnectApp() }
     }
+}
 
-    @Composable
-    private fun StudioScreen() {
-        var sourceApk by remember { mutableStateOf<File?>(null) }
-        var fileName by remember { mutableStateOf("No APK selected") }
-        var entries by remember { mutableStateOf(listOf<String>()) }
-        var edits by remember { mutableStateOf(mapOf<String, String>()) }
-        var editingPath by remember { mutableStateOf<String?>(null) }
-        var editorText by remember { mutableStateOf("") }
-        var status by remember { mutableStateOf("Choose an APK to inspect and edit supported text resources.") }
-        var busy by remember { mutableStateOf(false) }
-        var readyToExport by remember { mutableStateOf<File?>(null) }
-        val scope = rememberCoroutineScope()
+@Composable
+private fun RIZQENConnectApp() {
+    var selectedTab by remember { mutableStateOf(MainTab.Home) }
+    var darkMode by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
+    var likedPosts by remember { mutableStateOf(setOf<String>()) }
 
-        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
-                busy = true
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) { copyAndInspect(uri) }
-                    sourceApk = result.first
-                    fileName = result.first?.name ?: "Selected file"
-                    entries = result.second
-                    edits = emptyMap()
-                    editingPath = null
-                    status = result.third
-                    busy = false
-                }
-            }
-        }
+    val colors = if (darkMode) darkColorScheme(
+        primary = Color(0xFF9B94FF), secondary = Color(0xFF5BD4C8),
+        background = Color(0xFF10121C), surface = Color(0xFF1B1E2B),
+        onBackground = Color(0xFFF4F4FA), onSurface = Color(0xFFF4F4FA)
+    ) else lightColorScheme(
+        primary = Brand, secondary = Accent, background = Page,
+        surface = Color.White, onBackground = Ink, onSurface = Ink
+    )
 
-        val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")) { uri ->
-            val built = readyToExport
-            if (uri != null && built != null) {
-                busy = true
-                scope.launch {
-                    val message = withContext(Dispatchers.IO) {
-                        try {
-                            contentResolver.openOutputStream(uri)?.use { out -> built.inputStream().use { input -> input.copyTo(out) } }
-                                ?: error("Could not write the output file.")
-                            "Signed APK exported successfully. Install it from your Downloads or selected folder."
-                        } catch (e: Exception) {
-                            "Export failed: ${e.localizedMessage ?: "unknown error"}"
+    MaterialTheme(colorScheme = colors) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                            Text("RIZQEN", color = Brand, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.5.sp)
+                            Text("CONNECT", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                         }
-                    }
-                    status = message
-                    busy = false
-                }
-            }
-        }
-
-        MaterialTheme(colorScheme = lightColorScheme(primary = Indigo, secondary = Teal, background = Canvas, surface = Color.White, onPrimary = Color.White, onBackground = Ink, onSurface = Ink)) {
-            Surface(Modifier.fillMaxSize(), color = Canvas) {
-                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 15.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).background(Brush.linearGradient(listOf(Indigo, Blue)), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Android, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                    },
+                    actions = {
+                        IconButton(onClick = { searchText = "" }) { Icon(Icons.Default.Search, "Search") }
+                        IconButton(onClick = { darkMode = !darkMode }) {
+                            Icon(if (darkMode) Icons.Default.LightMode else Icons.Default.DarkMode, "Toggle theme")
                         }
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text("RIZQEN", color = Indigo, letterSpacing = 2.5.sp, fontSize = 11.sp)
-                            Text("APK STUDIO", color = Ink, style = MaterialTheme.typography.titleLarge)
+                        IconButton(onClick = { selectedTab = MainTab.Messages }) {
+                            Icon(Icons.Default.NotificationsNone, "Notifications")
                         }
-                        Spacer(Modifier.weight(1f))
-                        Surface(color = Color(0xFFE7E9FF), shape = RoundedCornerShape(50)) {
-                            Text("BUILD 2", Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Indigo, style = MaterialTheme.typography.labelSmall)
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                )
+            },
+            bottomBar = {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    MainTab.values().forEach { tab ->
+                        val icon = when (tab) {
+                            MainTab.Home -> Icons.Default.Home
+                            MainTab.Discover -> Icons.Default.Explore
+                            MainTab.Market -> Icons.Default.Storefront
+                            MainTab.Messages -> Icons.Default.ChatBubbleOutline
+                            MainTab.Profile -> Icons.Default.Person
                         }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    if (editingPath != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { editingPath = null }) { Icon(Icons.Default.ArrowBack, "Back") }
-                            Column {
-                                Text("Edit supported file", style = MaterialTheme.typography.titleMedium, color = Ink)
-                                Text(editingPath!!, style = MaterialTheme.typography.labelSmall, color = Muted)
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(
-                            value = editorText, onValueChange = { editorText = it },
-                            modifier = Modifier.fillMaxWidth().weight(1f),
-                            label = { Text("File contents") },
-                            placeholder = { Text("Edit text here…") },
-                            minLines = 12,
-                            shape = RoundedCornerShape(16.dp)
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            icon = { Icon(icon, contentDescription = tab.label) },
+                            label = { Text(tab.label, fontSize = 10.sp) }
                         )
-                        Spacer(Modifier.height(10.dp))
-                        Button(onClick = {
-                            edits = edits + (editingPath!! to editorText)
-                            status = "Changes saved in the workspace. Rebuild and sign when ready."
-                            editingPath = null
-                        }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)) {
-                            Icon(Icons.Default.CheckCircle, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Save file changes")
-                        }
-                    } else {
-                        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = Indigo)) {
-                            Box(Modifier.background(Brush.linearGradient(listOf(Indigo, Blue, Color(0xFF16A6B2))))) {
-                                Column(Modifier.padding(19.dp)) {
-                                    Text("APK WORKSPACE", color = Color(0xFFDDE6FF), letterSpacing = 1.5.sp, style = MaterialTheme.typography.labelMedium)
-                                    Spacer(Modifier.height(7.dp))
-                                    Text("Inspect. Edit. Rebuild. Sign.", color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                                    Spacer(Modifier.height(6.dp))
-                                    Text("Edit supported text resources and create a separately signed APK. Your original file stays untouched.", color = Color(0xFFE8F1FF), style = MaterialTheme.typography.bodySmall)
-                                    Spacer(Modifier.height(14.dp))
-                                    Button(onClick = { picker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream", "application/zip")) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Indigo),
-                                        shape = RoundedCornerShape(13.dp), modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                                        Icon(Icons.Default.FolderOpen, null)
-                                        Spacer(Modifier.width(8.dp))
-                                        Text("Choose APK / APKS file")
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            MetricCard("ARCHIVE FILES", entries.size.toString(), Teal, Modifier.weight(1f))
-                            MetricCard("CHANGES", edits.size.toString(), Indigo, Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(13.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Security, null, tint = Indigo)
-                            Spacer(Modifier.width(8.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("Archive explorer", color = Ink, style = MaterialTheme.typography.titleMedium)
-                                Text(fileName, color = Muted, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        if (entries.isEmpty()) {
-                            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-                                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(Icons.Default.InsertDriveFile, null, tint = Color(0xFF9BA4C5), modifier = Modifier.size(32.dp))
-                                    Spacer(Modifier.height(7.dp))
-                                    Text(status, color = Muted, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        } else {
-                            Text("Tap a supported text file to edit it. Compiled resources and app code are read-only.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                            Spacer(Modifier.height(5.dp))
-                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(entries) { path ->
-                                    val editable = isEditableText(path)
-                                    Card(
-                                        Modifier.fillMaxWidth().clickable(enabled = editable) {
-                                            val current = edits[path]
-                                            busy = true
-                                            scope.launch {
-                                                val content = withContext(Dispatchers.IO) { current ?: readEntry(sourceApk, path) }
-                                                editorText = content ?: ""
-                                                editingPath = if (content != null) path else null
-                                                if (content == null) status = "This file is too large or cannot be decoded as supported text."
-                                                busy = false
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(11.dp),
-                                        colors = CardDefaults.cardColors(containerColor = Color.White)
-                                    ) {
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.InsertDriveFile, null, tint = if (editable) Teal else Color(0xFFADB4C8), modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(9.dp))
-                                            Text(path, Modifier.weight(1f), color = Ink, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                                            if (edits.containsKey(path)) Text("EDITED", color = Teal, style = MaterialTheme.typography.labelSmall)
-                                            else if (editable) Text("EDIT", color = Indigo, style = MaterialTheme.typography.labelSmall)
-                                        }
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Button(
-                                onClick = {
-                                    val original = sourceApk
-                                    if (original == null) status = "Select an APK first."
-                                    else {
-                                        busy = true
-                                        status = "Rebuilding and signing…"
-                                        scope.launch {
-                                            val result = withContext(Dispatchers.IO) { rebuildAndSign(original, edits) }
-                                            busy = false
-                                            if (result.first != null) {
-                                                readyToExport = result.first
-                                                status = result.second
-                                                exporter.launch("RIZQEN-modified-signed.apk")
-                                            } else status = result.second
-                                        }
-                                    }
-                                },
-                                enabled = !busy && sourceApk != null && edits.isNotEmpty(),
-                                modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Icon(Icons.Default.Security, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(if (busy) "Working…" else "Rebuild & sign APK")
-                            }
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Text(status, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 3)
                     }
-                    if (busy) {
-                        Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+        ) { padding ->
+            when (selectedTab) {
+                MainTab.Home -> HomeScreen(
+                    modifier = Modifier.padding(padding),
+                    likedPosts = likedPosts,
+                    onLike = { name -> likedPosts = if (name in likedPosts) likedPosts - name else likedPosts + name },
+                    onDiscover = { selectedTab = MainTab.Discover }
+                )
+                MainTab.Discover -> DiscoverScreen(Modifier.padding(padding), searchText, { searchText = it })
+                MainTab.Market -> MarketScreen(Modifier.padding(padding))
+                MainTab.Messages -> MessagesScreen(Modifier.padding(padding))
+                MainTab.Profile -> ProfileScreen(Modifier.padding(padding), darkMode, { darkMode = it })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeScreen(modifier: Modifier, likedPosts: Set<String>, onLike: (String) -> Unit, onDiscover: () -> Unit) {
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Brand)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("BUSINESS CONNECTIONS START HERE", color = Color(0xFFDCD9FF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text("Meet people.
+Build business.", color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Discover businesses, share what you do and find opportunities across Nigeria.", color = Color.White.copy(alpha = .88f), fontSize = 13.sp)
+                    FilledTonalButton(onClick = onDiscover, colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White, contentColor = Brand)) {
+                        Text("Explore businesses")
+                        Icon(Icons.Default.ArrowForward, null, Modifier.padding(start = 6.dp))
                     }
-                    Spacer(Modifier.height(5.dp))
-                    Text("SAFE MODE • Original APK is never overwritten", color = Muted, style = MaterialTheme.typography.labelSmall, letterSpacing = 0.3.sp)
+                }
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Your business community", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Updates from across Nigeria", color = Muted, fontSize = 12.sp)
+                }
+                TextButton(onClick = onDiscover) { Text("Discover") }
+            }
+        }
+        items(samplePosts) { post ->
+            PostCard(post, post.business in likedPosts, { onLike(post.business) })
+        }
+        item {
+            Text("You're viewing sample content. Create an account and connect a live service before real posts and messages are available.",
+                color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+        }
+    }
+}
+
+@Composable
+private fun PostCard(post: BusinessPost, liked: Boolean, onLike: () -> Unit) {
+    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                InitialAvatar(post.initials, Brand)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(post.business, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("${post.category} · ${post.location}", color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(post.time, color = Muted, fontSize = 10.sp)
+            }
+            Text(post.message, fontSize = 13.sp, lineHeight = 19.sp)
+            Text(post.tags, color = Brand, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onLike) {
+                    Icon(if (liked) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null, tint = if (liked) Color(0xFFE65A76) else Muted)
+                    Text(if (liked) "Liked" else "Like", modifier = Modifier.padding(start = 5.dp))
+                }
+                TextButton(onClick = {}) {
+                    Icon(Icons.Default.ChatBubbleOutline, null)
+                    Text("${post.comments} comments", modifier = Modifier.padding(start = 5.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = {}) { Icon(Icons.Default.Share, "Share") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoverScreen(modifier: Modifier, query: String, onQuery: (String) -> Unit) {
+    val businesses = listOf(
+        Triple("Akinola Foods & Supplies", "Food supplier · Lagos", "AK"),
+        Triple("Northstar Fashion House", "Fashion · Kano", "NM"),
+        Triple("TechCraft Solutions", "Technology · Abuja", "TC"),
+        Triple("GreenFields Agro Ventures", "Agriculture · Kaduna", "GF"),
+        Triple("Coastal Logistics", "Transport · Port Harcourt", "CL")
+    )
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Discover businesses", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Find people, suppliers and businesses across Nigeria.", color = Muted, fontSize = 13.sp)
+        OutlinedTextField(value = query, onValueChange = onQuery, modifier = Modifier.fillMaxWidth(), placeholder = { Text("Search business or category") }, leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(16.dp), singleLine = true)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(businesses.filter { query.isBlank() || it.first.contains(query, true) || it.second.contains(query, true) }) { item ->
+                Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        InitialAvatar(item.third, Accent)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(item.first, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(item.second, color = Muted, fontSize = 12.sp)
+                        }
+                        OutlinedButton(onClick = {}, contentPadding = PaddingValues(horizontal = 12.dp)) { Text("View") }
+                    }
                 }
             }
         }
     }
+}
 
-    @Composable
-    private fun MetricCard(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
-        Card(modifier, shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.height(4.dp))
-                Text(value, color = accent, style = MaterialTheme.typography.titleLarge)
+@Composable
+private fun MarketScreen(modifier: Modifier) {
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Business marketplace", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Discover products and services offered by businesses.", color = Muted, fontSize = 13.sp)
+        OutlinedTextField(value = "", onValueChange = {}, modifier = Modifier.fillMaxWidth(), enabled = false, placeholder = { Text("Search products and services — coming soon") }, leadingIcon = { Icon(Icons.Default.Search, null) }, shape = RoundedCornerShape(16.dp))
+        FeatureNotice(Icons.Default.Storefront, "Product listings", "Businesses will be able to publish products, prices, photos and service details.")
+        FeatureNotice(Icons.Default.LocalShipping, "Supplier connections", "Buyers will be able to contact suppliers and request quotations.")
+        FeatureNotice(Icons.Default.ShoppingBag, "Orders and transactions", "Secure ordering and payment integrations will be added after the marketplace foundation.")
+    }
+}
+
+@Composable
+private fun MessagesScreen(modifier: Modifier) {
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Messages", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text("Your business conversations in one place.", color = Muted, fontSize = 13.sp)
+        FeatureNotice(Icons.Default.Forum, "Private conversations", "Real-time one-to-one messaging will connect members across different phones.")
+        FeatureNotice(Icons.Default.Groups, "Business groups", "Create communities for industries, locations and professional interests.")
+        FeatureNotice(Icons.Default.Call, "Voice and video calls", "Calling will be introduced after secure messaging is working.")
+    }
+}
+
+@Composable
+private fun ProfileScreen(modifier: Modifier, darkMode: Boolean, onDarkMode: (Boolean) -> Unit) {
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Your profile", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                InitialAvatar("RC", Brand, 64)
+                Text("Your name", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("Personal profile · Business profile setup coming soon", color = Muted, fontSize = 12.sp)
+                Button(onClick = {}, enabled = false) { Text("Create business profile") }
+            }
+        }
+        Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.DarkMode, null, tint = Brand)
+                Text("Dark appearance", Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
+                Switch(checked = darkMode, onCheckedChange = onDarkMode)
+            }
+        }
+        FeatureNotice(Icons.Default.VerifiedUser, "Privacy and security", "Account controls, verification and privacy settings will be added with registration.")
+    }
+}
+
+@Composable
+private fun FeatureNotice(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, description: String) {
+    Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(Brand.copy(alpha = .10f)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Brand)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(description, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
             }
         }
     }
+}
 
-    private fun copyAndInspect(uri: Uri): Triple<File?, List<String>, String> {
-        return try {
-            val name = displayName(uri)
-            val file = File(cacheDir, "source-${System.currentTimeMillis()}-${name.substringAfterLast('/')}")
-            contentResolver.openInputStream(uri).use { input ->
-                requireNotNull(input) { "Unable to open the selected file." }
-                FileOutputStream(file).use { output -> input.copyTo(output) }
-            }
-            require(file.length() <= 300L * 1024 * 1024) { "File exceeds the 300 MB safety limit." }
-            val paths = mutableListOf<String>()
-            ZipFile(file).use { zip ->
-                val it = zip.entries()
-                while (it.hasMoreElements() && paths.size < 4000) paths.add(it.nextElement().name)
-            }
-            Triple(file, paths, "Scanned ${paths.size} archive entries. Only supported text files can be edited.")
-        } catch (e: Exception) {
-            Triple(null, emptyList(), "Could not open this archive: ${e.localizedMessage ?: "invalid file"}")
-        }
-    }
-
-    private fun displayName(uri: Uri): String {
-        var name = "selected.apk"
-        contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-            val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-            if (cursor.moveToFirst() && index >= 0) name = cursor.getString(index)
-        }
-        return name
-    }
-
-    private fun isEditableText(path: String): Boolean {
-        val lower = path.lowercase()
-        if (lower.startsWith("meta-inf/") || lower.endsWith(".dex") || lower.endsWith(".arsc") || lower.endsWith(".so") || lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".webp")) return false
-        val allowedFolder = lower.startsWith("assets/") || lower.startsWith("res/raw/") || lower.startsWith("root/")
-        val allowedExt = listOf(".txt", ".json", ".xml", ".properties", ".csv", ".html", ".css", ".js", ".md", ".ini", ".cfg").any { lower.endsWith(it) }
-        return allowedFolder && allowedExt
-    }
-
-    private fun readEntry(apk: File?, path: String): String? {
-        if (apk == null) return null
-        return try {
-            ZipFile(apk).use { zip ->
-                val entry = zip.getEntry(path) ?: return null
-                if (entry.size > 512 * 1024) return null
-                val bytes = zip.getInputStream(entry).use { it.readBytes() }
-                val text = bytes.toString(Charsets.UTF_8)
-                if (text.contains('\u0000')) null else text
-            }
-        } catch (_: Exception) { null }
-    }
-
-    private fun rebuildAndSign(source: File, edits: Map<String, String>): Pair<File?, String> {
-        return try {
-            require(source.name.endsWith(".apk", true)) { "This first build can rebuild single APK files. APKS split bundles can be inspected, but rebuilding them is not enabled yet." }
-            require(edits.isNotEmpty()) { "No file changes to rebuild." }
-            val unsigned = File(cacheDir, "rebuilt-${System.currentTimeMillis()}.apk")
-            val signed = File(cacheDir, "signed-${System.currentTimeMillis()}.apk")
-            ZipFile(source).use { zip ->
-                ZipOutputStream(unsigned.outputStream().buffered()).use { out ->
-                    val it = zip.entries()
-                    while (it.hasMoreElements()) {
-                        val old = it.nextElement()
-                        if (old.name.startsWith("META-INF/", true) && (old.name.endsWith(".SF", true) || old.name.endsWith(".RSA", true) || old.name.endsWith(".DSA", true) || old.name.endsWith(".EC", true) || old.name.equals("META-INF/MANIFEST.MF", true))) continue
-                        val replacement = edits[old.name]?.toByteArray(Charsets.UTF_8)
-                        val entry = ZipEntry(old.name)
-                        entry.time = old.time
-                        if (!old.isDirectory && old.method == ZipEntry.STORED) {
-                            entry.method = ZipEntry.STORED
-                            if (replacement != null) {
-                                val crc = CRC32().apply { update(replacement) }
-                                entry.size = replacement.size.toLong()
-                                entry.compressedSize = replacement.size.toLong()
-                                entry.crc = crc.value
-                            } else {
-                                entry.size = old.size
-                                entry.compressedSize = old.size
-                                entry.crc = old.crc
-                            }
-                        } else if (!old.isDirectory) {
-                            entry.method = ZipEntry.DEFLATED
-                        }
-                        out.putNextEntry(entry)
-                        if (replacement != null) out.write(replacement)
-                        else if (!old.isDirectory) zip.getInputStream(old).use { it.copyTo(out) }
-                        out.closeEntry()
-                    }
-                }
-            }
-            val signing = signingIdentity()
-            val config = ApkSigner.SignerConfig.Builder("RIZQEN APK STUDIO", signing.first, listOf(signing.second)).build()
-            ApkSigner.Builder(listOf(config))
-                .setInputApk(unsigned)
-                .setOutputApk(signed)
-                .setV1SigningEnabled(true)
-                .setV2SigningEnabled(true)
-                .setV3SigningEnabled(true)
-                .build()
-                .sign()
-            unsigned.delete()
-            signed to "APK rebuilt and signed. It uses RIZQEN's local signing key; updates to the original app may require its original signing key."
-        } catch (e: Exception) {
-            null to "Build failed: ${e.localizedMessage ?: e.javaClass.simpleName}"
-        }
-    }
-
-    private fun signingIdentity(): Pair<PrivateKey, X509Certificate> {
-        val keyFile = File(filesDir, "studio-signing.p12")
-        val password = "RizqenStudioLocalKey".toCharArray()
-        val store = KeyStore.getInstance("PKCS12")
-        if (keyFile.exists()) {
-            keyFile.inputStream().use { store.load(it, password) }
-            val alias = store.aliases().toList().first()
-            return (store.getKey(alias, password) as PrivateKey) to (store.getCertificate(alias) as X509Certificate)
-        }
-        val bcProvider = BouncyCastleProvider()
-        val generator = KeyPairGenerator.getInstance("RSA")
-        generator.initialize(2048, SecureRandom())
-        val pair: KeyPair = generator.generateKeyPair()
-        val now = System.currentTimeMillis()
-        val subject = X500Name("CN=RIZQEN APK STUDIO, OU=Local APK Signing, O=RIZQEN, C=NG")
-        val builder = JcaX509v3CertificateBuilder(subject, BigInteger.valueOf(now), Date(now - 60_000), Date(now + 20L * 365 * 24 * 60 * 60 * 1000), subject, pair.public)
-        val signer = JcaContentSignerBuilder("SHA256withRSA").setProvider(bcProvider).build(pair.private)
-        val cert = JcaX509CertificateConverter().setProvider(bcProvider).getCertificate(builder.build(signer))
-        cert.verify(pair.public)
-        store.load(null, password)
-        store.setKeyEntry("rizqen", pair.private, password, arrayOf(cert))
-        keyFile.outputStream().use { store.store(it, password) }
-        return pair.private to cert
+@Composable
+private fun InitialAvatar(initials: String, color: Color, size: Int = 46) {
+    Box(Modifier.size(size.dp).clip(CircleShape).background(color.copy(alpha = .13f)), contentAlignment = Alignment.Center) {
+        Text(initials, color = color, fontWeight = FontWeight.Bold, fontSize = (size / 3).sp)
     }
 }
