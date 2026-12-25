@@ -43,6 +43,7 @@ import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.Date
 import java.util.zip.ZipEntry
+import java.util.zip.CRC32
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import org.bouncycastle.jce.provider.BouncyCastleProvider
@@ -347,11 +348,26 @@ class MainActivity : ComponentActivity() {
                     while (it.hasMoreElements()) {
                         val old = it.nextElement()
                         if (old.name.startsWith("META-INF/", true) && (old.name.endsWith(".SF", true) || old.name.endsWith(".RSA", true) || old.name.endsWith(".DSA", true) || old.name.endsWith(".EC", true) || old.name.equals("META-INF/MANIFEST.MF", true))) continue
+                        val replacement = edits[old.name]?.toByteArray(Charsets.UTF_8)
                         val entry = ZipEntry(old.name)
                         entry.time = old.time
+                        if (!old.isDirectory && old.method == ZipEntry.STORED) {
+                            entry.method = ZipEntry.STORED
+                            if (replacement != null) {
+                                val crc = CRC32().apply { update(replacement) }
+                                entry.size = replacement.size.toLong()
+                                entry.compressedSize = replacement.size.toLong()
+                                entry.crc = crc.value
+                            } else {
+                                entry.size = old.size
+                                entry.compressedSize = old.size
+                                entry.crc = old.crc
+                            }
+                        } else if (!old.isDirectory) {
+                            entry.method = ZipEntry.DEFLATED
+                        }
                         out.putNextEntry(entry)
-                        val replacement = edits[old.name]
-                        if (replacement != null) out.write(replacement.toByteArray(Charsets.UTF_8))
+                        if (replacement != null) out.write(replacement)
                         else if (!old.isDirectory) zip.getInputStream(old).use { it.copyTo(out) }
                         out.closeEntry()
                     }
