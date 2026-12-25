@@ -51,7 +51,6 @@ import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import com.android.apksig.ApkSigner
-import java.security.Security
 
 private val Ink = Color(0xFF20264A)
 private val Indigo = Color(0xFF5146E5)
@@ -384,15 +383,15 @@ class MainActivity : ComponentActivity() {
             val alias = store.aliases().toList().first()
             return (store.getKey(alias, password) as PrivateKey) to (store.getCertificate(alias) as X509Certificate)
         }
-        if (Security.getProvider("BC") == null) Security.addProvider(BouncyCastleProvider())
+        val bcProvider = BouncyCastleProvider()
         val generator = KeyPairGenerator.getInstance("RSA")
         generator.initialize(2048, SecureRandom())
         val pair: KeyPair = generator.generateKeyPair()
         val now = System.currentTimeMillis()
         val subject = X500Name("CN=RIZQEN APK STUDIO, OU=Local APK Signing, O=RIZQEN, C=NG")
         val builder = JcaX509v3CertificateBuilder(subject, BigInteger.valueOf(now), Date(now - 60_000), Date(now + 20L * 365 * 24 * 60 * 60 * 1000), subject, pair.public)
-        val signer = JcaContentSignerBuilder("SHA256withRSA").setProvider("BC").build(pair.private)
-        val cert = JcaX509CertificateConverter().setProvider("BC").getCertificate(builder.build(signer))
+        val signer = JcaContentSignerBuilder("SHA256withRSA").setProvider(bcProvider).build(pair.private)
+        val cert = JcaX509CertificateConverter().setProvider(bcProvider).getCertificate(builder.build(signer))
         cert.verify(pair.public)
         store.load(null, password)
         store.setKeyEntry("rizqen", pair.private, password, arrayOf(cert))
