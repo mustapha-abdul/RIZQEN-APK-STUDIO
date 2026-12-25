@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RIZQENConnectApp() {
     var selectedTab by remember { mutableStateOf(MainTab.Home) }
@@ -148,8 +149,7 @@ private fun HomeScreen(modifier: Modifier, likedPosts: Set<String>, onLike: (Str
             Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Brand)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("BUSINESS CONNECTIONS START HERE", color = Color(0xFFDCD9FF), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                    Text("Meet people.
-Build business.", color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Meet people.\\nBuild business.", color = Color.White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Discover businesses, share what you do and find opportunities across Nigeria.", color = Color.White.copy(alpha = .88f), fontSize = 13.sp)
                     FilledTonalButton(onClick = onDiscover, colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.White, contentColor = Brand)) {
                         Text("Explore businesses")
